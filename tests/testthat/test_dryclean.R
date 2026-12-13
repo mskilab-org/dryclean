@@ -37,6 +37,50 @@ test_that("prep_cov", {
 })
 
 
+## synthetic single field coverage: one GRanges per chromosome, all bins of a chromosome
+## carrying the same count unless a vector of counts is given
+mk_counts_cov = function(counts, width = 1000) {
+  grs = lapply(names(counts), function(sn) {
+    v = counts[[sn]]
+    GRanges(sn, IRanges(start = seq(1, by = width, length.out = length(v)), width = width), signal = v)
+  })
+  do.call(c, unname(grs))
+}
+
+
+test_that("prep_cov does not zero chrX when X mean coverage is below the Y threshold", {
+  ## regression for #42: the empirical 5x threshold that separates male from female Y was
+  ## applied to X as well, so every X bin of a sample whose X mean coverage was below it
+  ## was set to 0 and then floored to the smallest positive signal in the genome, ie X
+  ## came back as a single (usually very negative) value instead of its own signal
+  cov = mk_counts_cov(list("1" = rep(30, 20), "X" = rep(c(2, 3, 4), length.out = 20), "Y" = rep(0, 20)))
+  pcov = as.data.frame(prep_cov(m.vec = cov, center = TRUE))
+  center.all = pcov$center.all[1]
+  expect_equal(center.all, mean(as.data.frame(cov)$signal))
+
+  ## X is normalized by the centering value like an autosome, bin by bin
+  x.signal = pcov$signal[pcov$seqnames == "X"]
+  expect_equal(sort(unique(x.signal)), sort(log(c(2, 3, 4) / center.all)))
+
+  ## Y, whose mean coverage is 0, is still floored to the smallest positive signal
+  y.signal = pcov$signal[pcov$seqnames == "Y"]
+  expect_equal(length(unique(y.signal)), 1)
+  expect_equal(unique(y.signal), log(min(c(30, 2, 3, 4) / center.all)))
+  expect_false(isTRUE(all.equal(unique(x.signal), unique(y.signal))))
+})
+
+
+test_that("prep_cov center = FALSE leaves the signal uncentered", {
+  ## regression: center = FALSE (the function's default, and reachable through
+  ## dryclean$clean(center = FALSE)) never defined center.all and crashed in the
+  ## normalization step with "object 'center.all' not found"
+  cov = mk_counts_cov(list("1" = rep(30, 5), "X" = rep(30, 5)))
+  pcov = as.data.frame(prep_cov(m.vec = cov, center = FALSE))
+  expect_equal(unique(pcov$center.all), 1)
+  expect_equal(sort(unique(pcov$signal)), sort(log(c(30))))
+})
+
+
 test_that("apg_project", {
   m.vec = readRDS(m.vec.path)
   U = readRDS(U.path)
