@@ -256,13 +256,18 @@ prep_cov <- function(m.vec = m.vec, PAR.file = NA, use.blacklist = FALSE, blackl
     } else {
       m.vec$center.all <- median(m.vec$og.signal, na.rm = T)
     }
+  } else {
+    ## no centering: dividing by 1 keeps the signal in input units, ie only the log is taken
+    m.vec$center.all <- 1
   }
 
-  ## TODO:
-  ## This threshold is empirical, to distinguish Y chr in male and female
-  m.vec[, signal := ifelse(!(seqnames %in% c("X", "Y")), og.signal / center.all,
-                       ifelse(mean.chr < 5, 0, og.signal / center.all)
-                       )]
+  ## NOTE:
+  ## This threshold is empirical, to distinguish Y chr in male and female, ie a Y whose
+  ## mean coverage is essentially zero (female) is set to zero and later floored to the
+  ## smallest positive signal in the genome. It has to stay restricted to Y: applying it
+  ## to X too zeroed every X bin whenever X's mean coverage fell below the threshold,
+  ## collapsing the X track (issue #42)
+  m.vec[, signal := ifelse(seqnames == "Y" & mean.chr < 5, 0, og.signal / center.all)]
 
   m.vec[, signal := ifelse(is.na(median.chr), 1, signal)]
   m.vec <- m.vec[, .(seqnames, start, end, og.signal, signal, center.all, median.chr)]
