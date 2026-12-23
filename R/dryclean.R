@@ -143,7 +143,8 @@ dryclean <- R6::R6Class("dryclean",
             na.rm = TRUE
             )$blacklisted
             
-          blacklist_pon <- ifelse(blacklist_pon == 1, TRUE, FALSE)
+          ## bins that do not overlap any range in the mask get NA and are kept
+          blacklist_pon <- !is.na(blacklist_pon) & blacklist_pon == 1
 
           blacklist_cov <- gUtils::gr.val(
             query = cov,
@@ -152,7 +153,7 @@ dryclean <- R6::R6Class("dryclean",
             na.rm = TRUE
           )$blacklisted
 
-          blacklist_cov <- ifelse(blacklist_cov == 1, TRUE, FALSE)
+          blacklist_cov <- !is.na(blacklist_cov) & blacklist_cov == 1
         })
       }
 
@@ -160,8 +161,6 @@ dryclean <- R6::R6Class("dryclean",
       private$log_action(paste0(centering, " normalization of coverage"))
 
       cov <- prep_cov(cov,
-                      use.blacklist = use.blacklist,
-                      blacklist = blacklist_cov,
                       center = center,
                       centering = centering
                       )
@@ -180,10 +179,14 @@ dryclean <- R6::R6Class("dryclean",
       }
 
       if (use.blacklist) {
-        blacklisted <- !blacklist_pon
-        L.burnin <- L.burnin[blacklisted, ]
-        S.burnin <- S.burnin[blacklisted, ]
-        U.hat <- U.hat[blacklisted, ]
+        ## keep the sample vector and the PON matrices aligned on the same set
+        ## of non-blacklisted markers before decomposition
+        keep.pon <- !blacklist_pon
+        keep.cov <- !blacklist_cov
+        L.burnin <- L.burnin[keep.pon, , drop = FALSE]
+        S.burnin <- S.burnin[keep.pon, , drop = FALSE]
+        U.hat <- U.hat[keep.pon, , drop = FALSE]
+        m.vec <- m.vec[keep.cov, , drop = FALSE]
       }
 
       decomposed <- wash_cycle(
