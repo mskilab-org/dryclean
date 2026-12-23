@@ -10,7 +10,7 @@ test_that("clean with use.blacklist keeps markers aligned", {
   sample.1 <- readRDS(sample.1.path)
   det <- readRDS(detergent.path)
   ## the bundled detergent matrices are for 50 markers; align template to samp1
-  det$template <- sort(gUtils::gr.nochr(sample.1[, c()])))
+  det$template <- sort(gUtils::gr.nochr(sample.1[, c()]))
   pon_path <- tempfile(fileext = ".rds")
   saveRDS(det, pon_path)
 
